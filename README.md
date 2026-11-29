@@ -1,5 +1,6 @@
 # Aperture
-\n
+
+
 ## LightningOS: Material 3 Expressive
 
 <p align="center"><img src="screenshots/aperture_demo.gif" width="260"></p>
