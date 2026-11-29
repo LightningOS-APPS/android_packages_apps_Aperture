@@ -34,4 +34,33 @@
     <string name="filter_popart">Pop art</string>
     <string name="filter_neon">Neon</string>
     <string name="filter_sketch">Sketch</string>
+    <string name="changelog_title">What\'s new</string>
+    <string name="changelog_subtitle">Material 3 Expressive redesign and new camera features</string>
+    <string name="changelog_about">About</string>
+    <string name="changelog_look">Look</string>
+    <string name="changelog_capture">Capture</string>
+    <string name="changelog_effects">Effects</string>
+    <string name="changelog_extras">Extras</string>
+    <string-array name="changelog_look_items">
+        <item>Full-screen viewfinder with floating controls</item>
+        <item>Floating dock with a scalloped shutter that turns into record and stop buttons</item>
+        <item>Swipeable mode row, zoom pill and top controls pill</item>
+        <item>Hide button to clear the controls away</item>
+        <item>Settings as rounded cards, Google Sans throughout</item>
+    </string-array>
+    <string-array name="changelog_capture_items">
+        <item>Hold the shutter to start a video, tap to stop</item>
+        <item>Drag the shutter left for burst shots</item>
+        <item>Double-tap the preview to flip the camera</item>
+        <item>Night mode, with a software fallback on phones without one</item>
+        <item>Portrait mode when your phone supports it</item>
+    </string-array>
+    <string-array name="changelog_effects_items">
+        <item>Live colour filters: Vivid, Warm, Cool, Mono and Film</item>
+        <item>Art effects: Duotone, Posterise, Pop art, Neon and Sketch</item>
+    </string-array>
+    <string-array name="changelog_extras_items">
+        <item>Exposure button and an optional live histogram</item>
+        <item>Optional date or date-and-time photo stamp</item>
+    </string-array>
 </resources>

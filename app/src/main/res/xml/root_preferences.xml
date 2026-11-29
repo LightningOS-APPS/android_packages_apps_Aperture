@@ -144,4 +144,16 @@
 
     </PreferenceCategory>
 
+    <PreferenceCategory
+        app:iconSpaceReserved="false"
+        app:title="@string/changelog_about">
+
+        <Preference
+            app:iconSpaceReserved="false"
+            app:key="whats_new"
+            app:summary="@string/changelog_subtitle"
+            app:title="@string/changelog_title" />
+
+    </PreferenceCategory>
+
 </PreferenceScreen>

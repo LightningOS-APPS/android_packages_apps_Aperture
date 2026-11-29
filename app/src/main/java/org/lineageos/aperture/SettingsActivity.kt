@@ -216,6 +216,12 @@ class SettingsActivity : AppCompatActivity(R.layout.activity_settings) {
             // Photo capture mode
             photoCaptureMode.onPreferenceChangeListener = photoCaptureModePreferenceChangeListener
             enableZsl.isEnabled = photoCaptureMode.value == "minimize_latency"
+
+            // What's new
+            findPreference<Preference>("whats_new")?.setOnPreferenceClickListener {
+                org.lineageos.aperture.ui.Changelog.show(requireContext())
+                true
+            }
         }
     }
 

@@ -559,6 +559,7 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
         setupShutterGestures()
         setupExpressiveExtras()
         setupFilters()
+        org.lineageos.aperture.ui.Changelog.maybeShow(this)
 
         // Set lens switching callback
         lensSelectorLayout.onCameraChangeCallback = {

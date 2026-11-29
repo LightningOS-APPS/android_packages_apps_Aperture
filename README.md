@@ -2,6 +2,11 @@
 \n
 ## LightningOS: Material 3 Expressive
 
+<p align="center"><img src="screenshots/aperture_demo.gif" width="260"></p>
+
+![Aperture screenshots](screenshots/aperture_screenshots.png)
+
+
 > **Note:** this is the LightningOS fork of Aperture, with a Material 3 Expressive redesign and extra features. It ships with LightningOS. The original is [LineageOS Aperture](https://github.com/LineageOS/android_packages_apps_Aperture).
 
 **Look**
