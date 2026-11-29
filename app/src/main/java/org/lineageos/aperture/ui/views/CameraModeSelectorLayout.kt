@@ -75,7 +75,7 @@ class CameraModeSelectorLayout @JvmOverloads constructor(
         doOnLayout {
             // Animate position
             ValueAnimator.ofFloat(
-                cameraModeHighlightButton.x, currentCameraModeButton.x + 16.px
+                cameraModeHighlightButton.x, cameraModeButtonsLinearLayout.x + currentCameraModeButton.x
             ).apply {
                 addUpdateListener { valueAnimator ->
                     cameraModeHighlightButton.x = valueAnimator.animatedValue as Float

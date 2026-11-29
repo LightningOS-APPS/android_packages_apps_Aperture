@@ -25,7 +25,9 @@
 
     <LinearLayout
         android:id="@+id/cameraModeButtonsLinearLayout"
-        android:layout_width="0dp"
+        android:layout_width="wrap_content"
+        android:background="@drawable/expressive_pill_bg"
+        android:paddingHorizontal="4dp"
         android:layout_height="wrap_content"
         android:gravity="center"
         android:orientation="horizontal"
