@@ -29,6 +29,7 @@ class CameraModeSelectorLayout @JvmOverloads constructor(
     private val cameraModeButtonsLinearLayout by lazy { findViewById<LinearLayout>(R.id.cameraModeButtonsLinearLayout) }
     private val cameraModeHighlightButton by lazy { findViewById<MaterialButton>(R.id.cameraModeHighlightButton) }
     private val videoDurationButton by lazy { findViewById<MaterialButton>(R.id.videoDurationButton) }
+    private val cameraModeScroll by lazy { findViewById<android.widget.HorizontalScrollView>(R.id.cameraModeScroll) }
 
     // System services
     private val layoutInflater by lazy { context.getSystemService(LayoutInflater::class.java) }
@@ -107,6 +108,12 @@ class CameraModeSelectorLayout @JvmOverloads constructor(
         } ?: cameraToButton[cameraMode] ?: throw Exception("No button for $cameraMode")
 
         highlightTarget = currentCameraModeButton
+        // bring the selected mode into view
+        cameraModeScroll.post {
+            val target = currentCameraModeButton.x + currentCameraModeButton.width / 2f -
+                    cameraModeScroll.width / 2f
+            cameraModeScroll.smoothScrollTo(target.toInt().coerceAtLeast(0), 0)
+        }
         cameraToButton.values.forEach { it.isEnabled = it !== currentCameraModeButton }
         extraButtons.forEach { it.isEnabled = it !== currentCameraModeButton }
 

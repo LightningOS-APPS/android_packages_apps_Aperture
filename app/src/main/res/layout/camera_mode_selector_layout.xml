@@ -8,33 +8,50 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:padding="16dp">
+    android:paddingHorizontal="16dp"
+    android:paddingVertical="16dp">
 
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/cameraModeHighlightButton"
-        android:minWidth="0dp"
+    <!-- Swipeable mode row: highlight and labels scroll together -->
+    <HorizontalScrollView
+        android:id="@+id/cameraModeScroll"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:backgroundTint="?attr/colorSecondaryContainer"
-        android:enabled="false"
-        android:padding="0dp"
-        app:iconPadding="0dp"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent" />
-
-    <LinearLayout
-        android:id="@+id/cameraModeButtonsLinearLayout"
-        android:layout_width="wrap_content"
         android:background="@drawable/expressive_pill_bg"
-        android:paddingHorizontal="4dp"
-        android:layout_height="wrap_content"
-        android:gravity="center"
-        android:orientation="horizontal"
+        android:clipToOutline="true"
+        android:fadingEdgeLength="24dp"
+        android:overScrollMode="never"
+        android:requiresFadingEdge="horizontal"
+        android:scrollbars="none"
+        app:layout_constrainedWidth="true"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent" />
+        app:layout_constraintTop_toTopOf="parent">
+
+        <FrameLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/cameraModeHighlightButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center_vertical"
+                android:backgroundTint="?attr/colorSecondaryContainer"
+                android:enabled="false"
+                android:minWidth="0dp"
+                android:padding="0dp"
+                app:iconPadding="0dp" />
+
+            <LinearLayout
+                android:id="@+id/cameraModeButtonsLinearLayout"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:orientation="horizontal"
+                android:paddingHorizontal="4dp" />
+        </FrameLayout>
+    </HorizontalScrollView>
 
     <com.google.android.material.button.MaterialButton
         android:id="@+id/videoDurationButton"

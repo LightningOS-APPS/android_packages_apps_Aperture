@@ -471,8 +471,8 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
             return@setOnTouchListener gestureDetector.onTouchEvent(event)
         }
         viewFinder.setOnClickListener {
-            // Reset exposure level to 0 EV
-            viewModel.setExposureCompensationLevel(0.5f)
+            // Reset exposure level to 0 EV (or keep it maxed in software Night)
+            viewModel.setExposureCompensationLevel(if (softwareNight) 1f else 0.5f)
 
             exposureLevel.isVisible = true
             handler.removeMessages(MSG_HIDE_EXPOSURE_SLIDER)
@@ -546,7 +546,7 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
 
             startTimerAndRun {
                 when (viewModel.cameraMode.value) {
-                    CameraMode.PHOTO -> viewModel.takePhoto()
+                    CameraMode.PHOTO -> if (softwareNight) startNightCapture() else viewModel.takePhoto()
                     CameraMode.VIDEO -> viewModel.captureVideo()
                     else -> {}
                 }
@@ -587,7 +587,12 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
         // Set mode selector callback
         cameraModeSelectorLayout.onModeSelectedCallback = {
             when (it) {
-                CameraMode.PHOTO -> viewModel.selectPlainPhoto()
+                CameraMode.PHOTO -> {
+                    softwareNight = false
+                    cameraModeSelectorLayout.activeExtra = null
+                    viewModel.setExposureCompensationLevel(0.5f)
+                    viewModel.selectPlainPhoto()
+                }
                 else -> viewModel.setCameraMode(it)
             }
         }
@@ -1685,9 +1690,10 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
         // Night and Portrait pills in the mode selector
         val selector = cameraModeSelectorLayout
         val nightButton = selector.addExtraMode(getString(R.string.expressive_mode_night), 0) {
-            viewModel.selectPhotoExtension(ExtensionMode.NIGHT)
-        }
+            onNightSelected()
+        }.also { nightPill = it }
         val portraitButton = selector.addExtraMode(getString(R.string.expressive_mode_portrait), 1) {
+            softwareNight = false
             viewModel.selectPhotoExtension(ExtensionMode.BOKEH)
         }
         lifecycleScope.launch {
@@ -1695,9 +1701,9 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
                 viewModel.cameraConfiguration.collectLatest { cfg ->
                     val zsl = cfg is CameraConfiguration.Photo &&
                             cfg.photoCaptureMode == ImageCapture.CAPTURE_MODE_ZERO_SHUTTER_LAG
-                    selector.setExtraSupported(
-                        nightButton, !zsl && cfg.camera.supportsExtensionMode(ExtensionMode.NIGHT)
-                    )
+                    if (cfg.cameraMode != CameraMode.PHOTO) softwareNight = false
+                    // Night is always offered: the phone's own, or the software fallback
+                    selector.setExtraSupported(nightButton, cfg.cameraMode != CameraMode.QR || true)
                     selector.setExtraSupported(
                         portraitButton, !zsl && cfg.camera.supportsExtensionMode(ExtensionMode.BOKEH)
                     )
@@ -1705,7 +1711,13 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
                         cfg.cameraMode != CameraMode.PHOTO -> null
                         cfg.extensionMode == ExtensionMode.NIGHT -> nightButton
                         cfg.extensionMode == ExtensionMode.BOKEH -> portraitButton
+                        softwareNight -> nightButton
                         else -> null
+                    }
+                    if (softwareNight && cfg.cameraMode == CameraMode.PHOTO) {
+                        // the rebind resets exposure; push it back up once the camera is ready
+                        delay(600)
+                        if (softwareNight) viewModel.setExposureCompensationLevel(1f)
                     }
                 }
             }
@@ -1762,6 +1774,156 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
                     }
                     delay(if (show) 250 else 1000)
                 }
+            }
+        }
+    }
+
+    // Software Night: maxed exposure in the preview, then several frames blended into one photo
+    private var softwareNight = false
+    private var nightPill: com.google.android.material.button.MaterialButton? = null
+
+    private fun onNightSelected() {
+        val cfg = viewModel.cameraConfiguration.replayCache.lastOrNull()
+        val zsl = cfg is CameraConfiguration.Photo &&
+                cfg.photoCaptureMode == ImageCapture.CAPTURE_MODE_ZERO_SHUTTER_LAG
+        if (!zsl && cfg?.camera?.supportsExtensionMode(ExtensionMode.NIGHT) == true) {
+            softwareNight = false
+            viewModel.selectPhotoExtension(ExtensionMode.NIGHT)
+            return
+        }
+        softwareNight = true
+        viewModel.selectPlainPhoto()
+        cameraModeSelectorLayout.activeExtra = nightPill
+        lifecycleScope.launch {
+            delay(600)
+            if (softwareNight) viewModel.setExposureCompensationLevel(1f)
+        }
+    }
+
+    private suspend fun captureNightFrame(): Pair<android.graphics.Bitmap, Int>? =
+        kotlinx.coroutines.suspendCancellableCoroutine { cont ->
+            viewModel.cameraController.takePicture(
+                viewModel.cameraExecutor,
+                object : ImageCapture.OnImageCapturedCallback() {
+                    override fun onCaptureSuccess(image: androidx.camera.core.ImageProxy) {
+                        val result = try {
+                            image.toBitmap() to image.imageInfo.rotationDegrees
+                        } catch (e: Exception) {
+                            null
+                        } finally {
+                            image.close()
+                        }
+                        if (cont.isActive) cont.resumeWith(Result.success(result))
+                    }
+
+                    override fun onError(exception: androidx.camera.core.ImageCaptureException) {
+                        if (cont.isActive) cont.resumeWith(Result.success(null))
+                    }
+                }
+            )
+        }
+
+    private fun nightDownscale(b: android.graphics.Bitmap): android.graphics.Bitmap {
+        val scale = NIGHT_MAX_SIDE.toFloat() / maxOf(b.width, b.height)
+        if (scale >= 1f) return b
+        return android.graphics.Bitmap.createScaledBitmap(
+            b, (b.width * scale).toInt(), (b.height * scale).toInt(), true
+        ).also { if (it !== b) b.recycle() }
+    }
+
+    private fun startNightCapture() {
+        val fmt = viewModel.cameraController.imageOutputFormat
+        if (fmt == ImageCapture.OUTPUT_FORMAT_RAW || fmt == ImageCapture.OUTPUT_FORMAT_RAW_JPEG) {
+            viewModel.takePhoto()
+            return
+        }
+        if (viewModel.cameraState.value != CameraState.IDLE) return
+        viewModel.cameraState.value = CameraState.TAKING_PHOTO
+        Toast.makeText(this, R.string.expressive_night_hold_still, Toast.LENGTH_SHORT).show()
+
+        lifecycleScope.launch {
+            var acc: android.graphics.Bitmap? = null
+            var count = 0
+            var rotation = 0
+            try {
+                for (i in 0 until NIGHT_FRAMES) {
+                    val captured = captureNightFrame() ?: continue
+                    rotation = captured.second
+                    if (i == 0) viewModel.cameraSoundsUtils.playShutterClick()
+                    val current = acc
+                    val n = count
+                    acc = withContext(Dispatchers.Default) {
+                        val frame = nightDownscale(captured.first)
+                        if (current == null) {
+                            frame.copy(android.graphics.Bitmap.Config.ARGB_8888, true)
+                                .also { if (it !== frame) frame.recycle() }
+                        } else {
+                            // running average: frame n gets weight 1/(n+1)
+                            val p = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG).apply {
+                                alpha = (255f / (n + 1)).toInt().coerceIn(1, 255)
+                            }
+                            android.graphics.Canvas(current).drawBitmap(
+                                frame, null, Rect(0, 0, current.width, current.height), p
+                            )
+                            frame.recycle()
+                            current
+                        }
+                    }
+                    count++
+                }
+
+                val stacked = acc ?: run {
+                    viewModel.cameraState.value = CameraState.IDLE
+                    viewModel.takePhoto()
+                    return@launch
+                }
+                acc = null
+
+                val uri = withContext(Dispatchers.IO) {
+                    // rotate upright and lift the shadows a little
+                    val m = android.graphics.Matrix().apply { postRotate(rotation.toFloat()) }
+                    val upright = if (rotation != 0) {
+                        android.graphics.Bitmap.createBitmap(
+                            stacked, 0, 0, stacked.width, stacked.height, m, true
+                        ).also { if (it !== stacked) stacked.recycle() }
+                    } else stacked
+                    val out = android.graphics.Bitmap.createBitmap(
+                        upright.width, upright.height, android.graphics.Bitmap.Config.ARGB_8888
+                    )
+                    val lift = android.graphics.ColorMatrix(floatArrayOf(
+                        1.12f, 0f, 0f, 0f, 6f,
+                        0f, 1.12f, 0f, 0f, 6f,
+                        0f, 0f, 1.12f, 0f, 6f,
+                        0f, 0f, 0f, 1f, 0f,
+                    ))
+                    android.graphics.Canvas(out).drawBitmap(upright, 0f, 0f, android.graphics.Paint().apply {
+                        colorFilter = android.graphics.ColorMatrixColorFilter(lift)
+                    })
+                    upright.recycle()
+
+                    val name = "IMG_" + java.text.SimpleDateFormat(
+                        "yyyyMMdd_HHmmss_SSS", java.util.Locale.US
+                    ).format(java.util.Date()) + "_NIGHT.jpg"
+                    val values = android.content.ContentValues().apply {
+                        put(MediaStore.Images.Media.DISPLAY_NAME, name)
+                        put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+                        put(MediaStore.Images.Media.RELATIVE_PATH, android.os.Environment.DIRECTORY_DCIM + "/Camera")
+                        put(MediaStore.Images.Media.DATE_TAKEN, System.currentTimeMillis())
+                    }
+                    contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)?.also { u ->
+                        contentResolver.openOutputStream(u)?.use { os ->
+                            out.compress(android.graphics.Bitmap.CompressFormat.JPEG, 95, os)
+                        }
+                        out.recycle()
+                        org.lineageos.aperture.utils.PhotoStamp.apply(this@CameraActivity, u)
+                    }
+                }
+                viewModel.cameraState.value = CameraState.IDLE
+                uri?.let { onCapturedMedia(it) }
+            } catch (e: Throwable) {
+                Log.e(LOG_TAG, "Night capture failed", e)
+                acc?.recycle()
+                viewModel.cameraState.value = CameraState.IDLE
             }
         }
     }
@@ -2422,6 +2584,8 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
         private const val MSG_HIDE_EXPOSURE_SLIDER = 2
         private const val MSG_ON_PINCH_TO_ZOOM = 3
         private const val BURST_MAX = 30
+        private const val NIGHT_FRAMES = 5
+        private const val NIGHT_MAX_SIDE = 3000
 
         // We need to return something small enough so as not to overwhelm Binder. 1MB is the
         // per-process limit across all transactions. Camera2 sets a max pixel count of 51200.
