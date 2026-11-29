@@ -19,4 +19,6 @@
     <string name="show_histogram_title">Show histogram</string>
     <string name="show_histogram_summary">Show a live brightness graph in the viewfinder</string>
     <string name="exposure_chip_description">Exposure</string>
+    <string name="expressive_mode_night">Night</string>
+    <string name="expressive_mode_portrait">Portrait</string>
 </resources>

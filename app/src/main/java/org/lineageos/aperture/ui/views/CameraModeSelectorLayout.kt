@@ -37,6 +37,38 @@ class CameraModeSelectorLayout @JvmOverloads constructor(
 
     private var inSingleCaptureMode = false
     private var cameraState = CameraState.IDLE
+    private var currentCameraMode = CameraMode.PHOTO
+    private var highlightTarget: MaterialButton? = null
+    private var highlightAnimating = false
+    private val extraButtons = mutableListOf<MaterialButton>()
+    private val extraSupported = mutableMapOf<MaterialButton, Boolean>()
+
+    /** A photo variant (Night, Portrait) to highlight instead of Photo. */
+    var activeExtra: MaterialButton? = null
+        set(value) {
+            if (field === value) return
+            field = value
+            setCurrentCameraMode(currentCameraMode)
+        }
+
+    fun addExtraMode(text: CharSequence, index: Int, onClick: () -> Unit): MaterialButton =
+        MaterialButton::class.cast(
+            layoutInflater.inflate(R.layout.camera_mode_button, this, false)
+        ).apply {
+            this.text = text
+            setOnClickListener { onClick() }
+        }.also {
+            cameraModeButtonsLinearLayout.addView(it, index)
+            extraButtons.add(it)
+            updateButtons()
+        }
+
+    fun setExtraSupported(button: MaterialButton, supported: Boolean) {
+        if (extraSupported[button] == supported) return
+        extraSupported[button] = supported
+        updateButtons()
+        setCurrentCameraMode(currentCameraMode)
+    }
 
     var onModeSelectedCallback: (cameraMode: CameraMode) -> Unit = {}
 
@@ -61,18 +93,26 @@ class CameraModeSelectorLayout @JvmOverloads constructor(
                 cameraModeButtonsLinearLayout.addView(it)
             }
         }
+
+        // keep the highlight on the selected label whenever the labels move
+        cameraModeButtonsLinearLayout.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            post { snapHighlight() }
+        }
     }
 
     fun setCurrentCameraMode(cameraMode: CameraMode) {
-        val currentCameraModeButton =
-            cameraToButton[cameraMode] ?: throw Exception("No button for $cameraMode")
+        currentCameraMode = cameraMode
+        val currentCameraModeButton = activeExtra?.takeIf {
+            cameraMode == CameraMode.PHOTO && extraSupported[it] == true
+        } ?: cameraToButton[cameraMode] ?: throw Exception("No button for $cameraMode")
 
-        cameraToButton.forEach {
-            it.value.isEnabled = cameraMode != it.key
-        }
+        highlightTarget = currentCameraModeButton
+        cameraToButton.values.forEach { it.isEnabled = it !== currentCameraModeButton }
+        extraButtons.forEach { it.isEnabled = it !== currentCameraModeButton }
 
         // Animate camera mode change
         doOnLayout {
+            highlightAnimating = true
             // Animate position
             ValueAnimator.ofFloat(
                 cameraModeHighlightButton.x, cameraModeButtonsLinearLayout.x + currentCameraModeButton.x
@@ -80,6 +120,12 @@ class CameraModeSelectorLayout @JvmOverloads constructor(
                 addUpdateListener { valueAnimator ->
                     cameraModeHighlightButton.x = valueAnimator.animatedValue as Float
                 }
+                addListener(object : android.animation.AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: android.animation.Animator) {
+                        highlightAnimating = false
+                        snapHighlight()
+                    }
+                })
             }.start()
 
             // Animate width
@@ -90,6 +136,16 @@ class CameraModeSelectorLayout @JvmOverloads constructor(
                     cameraModeHighlightButton.width = valueAnimator.animatedValue as Int
                 }
             }.start()
+        }
+    }
+
+    private fun snapHighlight() {
+        if (highlightAnimating) return
+        val target = highlightTarget ?: return
+        if (target.width == 0) return
+        cameraModeHighlightButton.x = cameraModeButtonsLinearLayout.x + target.x
+        if (cameraModeHighlightButton.width != target.width) {
+            cameraModeHighlightButton.width = target.width
         }
     }
 
@@ -116,6 +172,14 @@ class CameraModeSelectorLayout @JvmOverloads constructor(
         cameraModeHighlightButton.isInvisible = cameraState.isRecordingVideo || inSingleCaptureMode
         cameraToButton.forEach {
             it.value.isInvisible = cameraState.isRecordingVideo || inSingleCaptureMode
+        }
+        val hide = cameraState.isRecordingVideo || inSingleCaptureMode
+        extraButtons.forEach { b ->
+            b.visibility = when {
+                extraSupported[b] != true -> android.view.View.GONE
+                hide -> android.view.View.INVISIBLE
+                else -> android.view.View.VISIBLE
+            }
         }
     }
 }

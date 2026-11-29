@@ -1401,6 +1401,36 @@ class CameraViewModel(application: Application) : ApertureViewModel(application)
         }
 
     /**
+     * Switch to Photo with the given extension (Night, Portrait...).
+     */
+    fun selectPhotoExtension(mode: Int) {
+        preferencesRepository.photoEffect.value = mode
+        if (cameraMode.value != CameraMode.PHOTO) {
+            setCameraMode(CameraMode.PHOTO)
+            return
+        }
+        updateConfiguration<CameraConfiguration.Photo> { cameraConfiguration ->
+            when (cameraConfiguration.camera.supportsExtensionMode(mode)) {
+                true -> cameraConfiguration.copy(extensionMode = mode)
+                false -> cameraConfiguration
+            }
+        }
+    }
+
+    /**
+     * Plain Photo: leaves Night / Portrait, keeps any other effect the user chose.
+     */
+    fun selectPlainPhoto() {
+        val current = preferencesRepository.photoEffect.value
+        selectPhotoExtension(
+            when (current) {
+                ExtensionMode.NIGHT, ExtensionMode.BOKEH -> ExtensionMode.NONE
+                else -> current
+            }
+        )
+    }
+
+    /**
      * Cycle the photo aspect ratio.
      */
     fun cyclePhotoAspectRatio() =
@@ -1686,7 +1716,9 @@ class CameraViewModel(application: Application) : ApertureViewModel(application)
 
             CameraConfiguration.Photo(
                 camera = camera,
-                extensionMode = preferencesRepository.photoEffect.value,
+                extensionMode = preferencesRepository.photoEffect.value.takeIf {
+                    camera.supportsExtensionMode(it)
+                } ?: ExtensionMode.NONE,
                 camera2Options = buildPhotoCamera2Options(camera, photoCaptureMode),
                 photoCaptureMode = photoCaptureMode,
                 photoAspectRatio = preferencesRepository.photoAspectRatio.value,

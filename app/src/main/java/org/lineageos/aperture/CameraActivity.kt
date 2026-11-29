@@ -586,7 +586,10 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
 
         // Set mode selector callback
         cameraModeSelectorLayout.onModeSelectedCallback = {
-            viewModel.setCameraMode(it)
+            when (it) {
+                CameraMode.PHOTO -> viewModel.selectPlainPhoto()
+                else -> viewModel.setCameraMode(it)
+            }
         }
 
         // Bind viewfinder and preview blur view
@@ -1678,6 +1681,35 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
     // Expressive extras: exposure chip in the top pill, optional live histogram
     private fun setupExpressiveExtras() {
         val d = resources.displayMetrics.density
+
+        // Night and Portrait pills in the mode selector
+        val selector = cameraModeSelectorLayout
+        val nightButton = selector.addExtraMode(getString(R.string.expressive_mode_night), 0) {
+            viewModel.selectPhotoExtension(ExtensionMode.NIGHT)
+        }
+        val portraitButton = selector.addExtraMode(getString(R.string.expressive_mode_portrait), 1) {
+            viewModel.selectPhotoExtension(ExtensionMode.BOKEH)
+        }
+        lifecycleScope.launch {
+            lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.cameraConfiguration.collectLatest { cfg ->
+                    val zsl = cfg is CameraConfiguration.Photo &&
+                            cfg.photoCaptureMode == ImageCapture.CAPTURE_MODE_ZERO_SHUTTER_LAG
+                    selector.setExtraSupported(
+                        nightButton, !zsl && cfg.camera.supportsExtensionMode(ExtensionMode.NIGHT)
+                    )
+                    selector.setExtraSupported(
+                        portraitButton, !zsl && cfg.camera.supportsExtensionMode(ExtensionMode.BOKEH)
+                    )
+                    selector.activeExtra = when {
+                        cfg.cameraMode != CameraMode.PHOTO -> null
+                        cfg.extensionMode == ExtensionMode.NIGHT -> nightButton
+                        cfg.extensionMode == ExtensionMode.BOKEH -> portraitButton
+                        else -> null
+                    }
+                }
+            }
+        }
 
         findViewById<android.widget.LinearLayout>(R.id.topControlsPill)?.addView(
             ImageButton(this).also { exposureChip = it }.apply {
