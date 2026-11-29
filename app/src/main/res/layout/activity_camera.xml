@@ -18,11 +18,11 @@
         android:layout_width="0dp"
         android:layout_height="0dp"
         android:soundEffectsEnabled="false"
-        app:layout_constraintBottom_toTopOf="@+id/secondaryBottomBarLayout"
+        app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent"
-        app:scaleType="fitCenter" />
+        app:scaleType="fillCenter" />
 
     <org.lineageos.aperture.ui.views.PreviewBlurView
         android:id="@+id/previewBlurView"
@@ -376,6 +376,8 @@
 
     </LinearLayout>
 
+    
+
     <androidx.camera.view.ScreenFlashView
         android:id="@+id/screenFlashView"
         android:layout_width="0dp"
@@ -393,4 +395,15 @@
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
+    <org.lineageos.aperture.ui.ControlsToggleButton
+        android:id="@+id/controlsToggleButton"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        android:layout_marginEnd="28dp"
+        android:layout_marginBottom="12dp"
+        android:background="@drawable/expressive_toggle_bg"
+        android:contentDescription="Hide controls"
+        android:src="@drawable/ic_controls_toggle"
+        app:layout_constraintBottom_toTopOf="@+id/primaryBarLayout"
+        app:layout_constraintEnd_toEndOf="parent" />
 </androidx.constraintlayout.widget.ConstraintLayout>
