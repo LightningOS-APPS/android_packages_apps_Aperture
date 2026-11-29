@@ -36,8 +36,10 @@ object PhotoStamp {
     fun apply(context: Context, uri: Uri?) {
         uri ?: return
         val mode = PreferenceManager.getDefaultSharedPreferences(context).getString(KEY, "off") ?: "off"
-        val filter = PhotoFilters.matrix(PhotoFilters.current(context))
-        if (mode == "off" && filter == null) return
+        val filterId = PhotoFilters.current(context)
+        val filter = PhotoFilters.matrix(filterId)
+        val art = PhotoFilters.isArt(filterId)
+        if (mode == "off" && filter == null && !art) return
         val resolver = context.contentResolver
         if (resolver.getType(uri)?.contains("jpeg") != true) return
         val tmp = File(context.cacheDir, "stamp_src.jpg")
@@ -67,6 +69,10 @@ object PhotoStamp {
                 })
                 bmp.recycle()
                 bmp = filtered
+            }
+
+            if (art) {
+                bmp = PhotoFilters.applyArt(filterId, bmp)
             }
 
             if (mode != "off") {

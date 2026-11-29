@@ -1973,6 +1973,9 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
                 marginEnd = (2 * d).toInt()
             })
             filterChips += f.id to chip
+            // art effects need Android 13+ for the live preview
+            chip.isVisible = !org.lineageos.aperture.utils.PhotoFilters.isArt(f.id) ||
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
         }
         mainLayout.addView(scroll, ConstraintLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
@@ -2036,6 +2039,16 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
         val m = if (viewModel.cameraMode.value == CameraMode.PHOTO) {
             org.lineageos.aperture.utils.PhotoFilters.matrix(current)
         } else null
+        val artShader = if (viewModel.cameraMode.value == CameraMode.PHOTO &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+        ) org.lineageos.aperture.utils.PhotoFilters.shader(current) else null
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            viewFinder.setRenderEffect(artShader?.let {
+                android.graphics.RenderEffect.createRuntimeShaderEffect(
+                    android.graphics.RuntimeShader(it), "content"
+                )
+            })
+        }
         if (m == null) {
             viewFinder.setLayerType(android.view.View.LAYER_TYPE_NONE, null)
         } else {

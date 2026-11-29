@@ -29,4 +29,9 @@
     <string name="filter_cool">Cool</string>
     <string name="filter_mono">Mono</string>
     <string name="filter_film">Film</string>
+    <string name="filter_duotone">Duotone</string>
+    <string name="filter_posterise">Posterise</string>
+    <string name="filter_popart">Pop art</string>
+    <string name="filter_neon">Neon</string>
+    <string name="filter_sketch">Sketch</string>
 </resources>
