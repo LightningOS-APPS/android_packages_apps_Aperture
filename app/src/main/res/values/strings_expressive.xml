@@ -22,4 +22,11 @@
     <string name="expressive_mode_night">Night</string>
     <string name="expressive_mode_portrait">Portrait</string>
     <string name="expressive_night_hold_still">Hold still…</string>
+    <string name="filters_description">Filters</string>
+    <string name="filter_none">Original</string>
+    <string name="filter_vivid">Vivid</string>
+    <string name="filter_warm">Warm</string>
+    <string name="filter_cool">Cool</string>
+    <string name="filter_mono">Mono</string>
+    <string name="filter_film">Film</string>
 </resources>

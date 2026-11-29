@@ -558,6 +558,7 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
         // Expressive: hold for quick video, drag left for burst
         setupShutterGestures()
         setupExpressiveExtras()
+        setupFilters()
 
         // Set lens switching callback
         lensSelectorLayout.onCameraChangeCallback = {
@@ -964,6 +965,7 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
                 flashButton.smoothRotate(compensationValue)
                 exposureChip?.smoothRotate(compensationValue)
                 histogramView?.smoothRotate(compensationValue)
+                filterButton?.smoothRotate(compensationValue)
 
                 // Rotate primary bar buttons
                 galleryButtonCardView.smoothRotate(compensationValue)
@@ -1925,6 +1927,121 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
                 acc?.recycle()
                 viewModel.cameraState.value = CameraState.IDLE
             }
+        }
+    }
+
+    // Colour filters: row of chips above the zoom pill, live in the preview, baked into photos
+    private var filterButton: ImageButton? = null
+    private val filterChips = mutableListOf<Pair<String, android.widget.TextView>>()
+
+    private fun setupFilters() {
+        val d = resources.displayMetrics.density
+        // TextureView-based preview, so a colour filter can be drawn over it
+        viewFinder.implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+        val prefs = androidx.preference.PreferenceManager.getDefaultSharedPreferences(this)
+
+        val row = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER
+            setPadding((4 * d).toInt(), (4 * d).toInt(), (4 * d).toInt(), (4 * d).toInt())
+        }
+        val scroll = HorizontalScrollView(this).apply {
+            background = ContextCompat.getDrawable(this@CameraActivity, R.drawable.expressive_pill_bg)
+            clipToOutline = true
+            isHorizontalScrollBarEnabled = false
+            overScrollMode = android.view.View.OVER_SCROLL_NEVER
+            isHorizontalFadingEdgeEnabled = true
+            setFadingEdgeLength((24 * d).toInt())
+            addView(row)
+            isVisible = false
+        }
+        for (f in org.lineageos.aperture.utils.PhotoFilters.all) {
+            val chip = android.widget.TextView(this).apply {
+                setText(f.label)
+                textSize = 14f
+                gravity = android.view.Gravity.CENTER
+                setPadding((16 * d).toInt(), 0, (16 * d).toInt(), 0)
+                setOnClickListener {
+                    prefs.edit().putString(org.lineageos.aperture.utils.PhotoFilters.KEY, f.id).apply()
+                    refreshFilters()
+                }
+            }
+            row.addView(chip, android.widget.LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, (40 * d).toInt()
+            ).apply {
+                marginStart = (2 * d).toInt()
+                marginEnd = (2 * d).toInt()
+            })
+            filterChips += f.id to chip
+        }
+        mainLayout.addView(scroll, ConstraintLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply {
+            startToStart = ConstraintLayout.LayoutParams.PARENT_ID
+            endToEnd = ConstraintLayout.LayoutParams.PARENT_ID
+            bottomToTop = R.id.secondaryBottomBarLayout
+            bottomMargin = (8 * d).toInt()
+            marginStart = (16 * d).toInt()
+            marginEnd = (16 * d).toInt()
+            constrainedWidth = true
+        })
+
+        findViewById<android.widget.LinearLayout>(R.id.topControlsPill)?.addView(
+            ImageButton(this).also { filterButton = it }.apply {
+                setImageResource(R.drawable.ic_filters)
+                contentDescription = getString(R.string.filters_description)
+                val tv = android.util.TypedValue()
+                theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, tv, true)
+                setBackgroundResource(tv.resourceId)
+                setPadding((12 * d).toInt(), (12 * d).toInt(), (12 * d).toInt(), (12 * d).toInt())
+                setOnClickListener { scroll.isVisible = !scroll.isVisible }
+            },
+            android.widget.LinearLayout.LayoutParams((48 * d).toInt(), (48 * d).toInt())
+        )
+
+        lifecycleScope.launch {
+            lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.cameraMode.collectLatest { mode ->
+                    val photo = mode == CameraMode.PHOTO
+                    filterButton?.isVisible = photo
+                    if (!photo) scroll.isVisible = false
+                    refreshFilters()
+                }
+            }
+        }
+        refreshFilters()
+    }
+
+    private fun refreshFilters() {
+        val d = resources.displayMetrics.density
+        val current = org.lineageos.aperture.utils.PhotoFilters.current(this)
+        val selectedBg = com.google.android.material.color.MaterialColors.getColor(
+            viewFinder, com.google.android.material.R.attr.colorSecondaryContainer
+        )
+        for ((id, chip) in filterChips) {
+            val selected = id == current
+            chip.background = if (selected) {
+                android.graphics.drawable.GradientDrawable().apply {
+                    cornerRadius = 20 * d
+                    setColor(selectedBg)
+                }
+            } else null
+            chip.setTextColor(if (selected) Color.WHITE else Color.argb(170, 255, 255, 255))
+        }
+        filterButton?.setColorFilter(
+            if (current != "none") com.google.android.material.color.MaterialColors.getColor(
+                viewFinder, androidx.appcompat.R.attr.colorPrimary
+            ) else Color.WHITE
+        )
+        val m = if (viewModel.cameraMode.value == CameraMode.PHOTO) {
+            org.lineageos.aperture.utils.PhotoFilters.matrix(current)
+        } else null
+        if (m == null) {
+            viewFinder.setLayerType(android.view.View.LAYER_TYPE_NONE, null)
+        } else {
+            viewFinder.setLayerType(android.view.View.LAYER_TYPE_HARDWARE, android.graphics.Paint().apply {
+                colorFilter = android.graphics.ColorMatrixColorFilter(m)
+            })
         }
     }
 

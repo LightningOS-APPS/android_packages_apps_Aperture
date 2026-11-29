@@ -36,7 +36,8 @@ object PhotoStamp {
     fun apply(context: Context, uri: Uri?) {
         uri ?: return
         val mode = PreferenceManager.getDefaultSharedPreferences(context).getString(KEY, "off") ?: "off"
-        if (mode == "off") return
+        val filter = PhotoFilters.matrix(PhotoFilters.current(context))
+        if (mode == "off" && filter == null) return
         val resolver = context.contentResolver
         if (resolver.getType(uri)?.contains("jpeg") != true) return
         val tmp = File(context.cacheDir, "stamp_src.jpg")
@@ -59,6 +60,16 @@ object PhotoStamp {
             }
             if (!bmp.isMutable) bmp = bmp.copy(Bitmap.Config.ARGB_8888, true)
 
+            if (filter != null) {
+                val filtered = Bitmap.createBitmap(bmp.width, bmp.height, Bitmap.Config.ARGB_8888)
+                Canvas(filtered).drawBitmap(bmp, 0f, 0f, Paint().apply {
+                    colorFilter = android.graphics.ColorMatrixColorFilter(filter)
+                })
+                bmp.recycle()
+                bmp = filtered
+            }
+
+            if (mode != "off") {
             val now = Date()
             val text = when (mode) {
                 "date" -> DateFormat.getDateInstance(DateFormat.MEDIUM).format(now)
@@ -74,6 +85,7 @@ object PhotoStamp {
             }
             val margin = size * 1.1f
             Canvas(bmp).drawText(text, bmp.width - margin, bmp.height - margin, paint)
+            }
 
             resolver.openOutputStream(uri, "wt")?.use { bmp.compress(Bitmap.CompressFormat.JPEG, 95, it) }
             resolver.openFileDescriptor(uri, "rw")?.use { pfd ->
