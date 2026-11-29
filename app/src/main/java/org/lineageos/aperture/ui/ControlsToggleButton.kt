@@ -18,6 +18,7 @@ class ControlsToggleButton @JvmOverloads constructor(
         setOnClickListener { toggle() }
     }
 
+
     private fun toggle() {
         val root = rootView
         hidden = !hidden

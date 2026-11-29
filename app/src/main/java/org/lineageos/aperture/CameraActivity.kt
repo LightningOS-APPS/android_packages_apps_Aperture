@@ -78,6 +78,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.delay
+import android.view.HapticFeedbackConstants
 import kotlinx.coroutines.guava.await
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -209,6 +213,13 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
             override fun onSingleTapUp(e: MotionEvent): Boolean {
                 viewFinderTouchEvent = e
                 return false
+            }
+
+            override fun onDoubleTap(e: MotionEvent): Boolean {
+                if (viewModel.canFlipCamera.value && viewModel.cameraState.value == CameraState.IDLE) {
+                    viewModel.flipCamera()
+                }
+                return true
             }
 
             override fun onFling(
@@ -543,6 +554,9 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
         }
 
         galleryButtonCardView.setOnClickListener { openGallery() }
+
+        // Expressive: hold for quick video, drag left for burst
+        setupShutterGestures()
 
         // Set lens switching callback
         lensSelectorLayout.onCameraChangeCallback = {
@@ -1434,6 +1448,220 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
         }
     }
 
+    // Expressive shutter gestures: hold for a quick video, drag left for burst shots
+    private var shutterDownX = 0f
+    private var shutterGesture = 0 // 0 = none, 1 = quick video, 2 = burst
+    private var quickVideoStarting = false
+    private var quickVideoLatched = false
+    private var burstCount = 0
+    private var burstCounter: android.widget.TextView? = null
+    private val quickVideoRunnable = Runnable { startQuickVideo() }
+    private val hideBurstCounter = Runnable {
+        burstCounter?.animate()?.alpha(0f)?.setDuration(200)?.withEndAction {
+            burstCounter?.isVisible = false
+        }?.start()
+    }
+    private val burstRunnable = object : Runnable {
+        override fun run() {
+            if (shutterGesture != 2) return
+            if (burstCount >= BURST_MAX) {
+                shutterButton.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                return
+            }
+            if (viewModel.cameraState.value == CameraState.IDLE) {
+                burstCount++
+                burstCounter?.apply {
+                    text = burstCount.toString()
+                    handler.removeCallbacks(hideBurstCounter)
+                    animate().cancel()
+                    alpha = 1f
+                    isVisible = true
+                }
+                startShutterAnimation(ShutterAnimation.PhotoCapture)
+                viewModel.takePhoto()
+            }
+            handler.postDelayed(this, 80)
+        }
+    }
+
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
+    private fun setupShutterGestures() {
+        // counter pill shown above the zoom pill during a burst
+        burstCounter = android.widget.TextView(this).apply {
+            id = android.view.View.generateViewId()
+            setTextColor(Color.WHITE)
+            textSize = 16f
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            background = ContextCompat.getDrawable(this@CameraActivity, R.drawable.expressive_pill_bg)
+            setPadding(18.px, 8.px, 18.px, 8.px)
+            isVisible = false
+        }
+        mainLayout.addView(burstCounter, ConstraintLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply {
+            startToStart = ConstraintLayout.LayoutParams.PARENT_ID
+            endToEnd = ConstraintLayout.LayoutParams.PARENT_ID
+            bottomToTop = R.id.secondaryBottomBarLayout
+            bottomMargin = 8.px
+        })
+
+        val dragLimit = 80 * resources.displayMetrics.density
+        shutterButton.setOnTouchListener { _, ev ->
+            val canGesture = viewModel.cameraMode.value == CameraMode.PHOTO
+                    && viewModel.cameraState.value == CameraState.IDLE
+                    && !viewModel.inSingleCaptureMode.value
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    shutterGesture = 0
+                    shutterDownX = ev.rawX
+                    if (canGesture) handler.postDelayed(quickVideoRunnable, 450)
+                    false
+                }
+
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = ev.rawX - shutterDownX
+                    if (shutterGesture == 0 && canGesture &&
+                        -dx > 48 * resources.displayMetrics.density
+                    ) {
+                        handler.removeCallbacks(quickVideoRunnable)
+                        shutterGesture = 2
+                        burstCount = 0
+                        shutterButton.isPressed = false
+                        shutterButton.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                        handler.post(burstRunnable)
+                    }
+                    if (shutterGesture == 2) {
+                        shutterButton.translationX = dx.coerceIn(-dragLimit, 0f)
+                    }
+                    shutterGesture != 0
+                }
+
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    // gestures are finished in dispatchTouchEvent, which always sees the release
+                    handler.removeCallbacks(quickVideoRunnable)
+                    false
+                }
+
+                else -> shutterGesture != 0
+            }
+        }
+    }
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (shutterGesture != 0) {
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_MOVE -> if (shutterGesture == 2) {
+                    val limit = 80 * resources.displayMetrics.density
+                    shutterButton.translationX = (ev.rawX - shutterDownX).coerceIn(-limit, 0f)
+                }
+
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    finishShutterGesture()
+                    // pass a cancel down so the shutter doesn't also register a tap
+                    val cancel = MotionEvent.obtain(ev).apply { action = MotionEvent.ACTION_CANCEL }
+                    super.dispatchTouchEvent(cancel)
+                    cancel.recycle()
+                    return true
+                }
+            }
+        }
+        return super.dispatchTouchEvent(ev)
+    }
+
+    private fun finishShutterGesture() {
+        handler.removeCallbacks(quickVideoRunnable)
+        when (shutterGesture) {
+            2 -> {
+                handler.removeCallbacks(burstRunnable)
+                shutterGesture = 0
+                shutterButton.isPressed = false
+                shutterButton.animate().translationX(0f).setDuration(200).start()
+                handler.postDelayed(hideBurstCounter, 800)
+                if (burstCount > 0) {
+                    Toast.makeText(
+                        this,
+                        resources.getQuantityString(
+                            R.plurals.expressive_burst_saved, burstCount, burstCount
+                        ),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+
+            1 -> {
+                shutterButton.isPressed = false
+                latchQuickVideo()
+            }
+        }
+    }
+
+    private fun startQuickVideo() {
+        shutterGesture = 1
+        quickVideoStarting = true
+        shutterButton.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        lifecycleScope.launch {
+            try {
+                viewModel.setCameraMode(CameraMode.VIDEO).join()
+                withTimeoutOrNull(3000) {
+                    viewModel.cameraConfiguration.first { it.cameraMode == CameraMode.VIDEO }
+                    viewModel.cameraController.initializationFuture.await()
+                }
+                delay(250)
+                if ((shutterGesture == 1 || quickVideoLatched) && viewModel.cameraState.value == CameraState.IDLE) {
+                    startShutterAnimation(ShutterAnimation.VideoStart)
+                    viewModel.captureVideo()
+                }
+            } finally {
+                quickVideoStarting = false
+            }
+        }
+    }
+
+    private suspend fun waitUntil(timeoutMs: Long, condition: () -> Boolean) {
+        var waited = 0L
+        while (!condition() && waited < timeoutMs) {
+            delay(50)
+            waited += 50
+        }
+    }
+
+    /** Keep recording after release; tapping the shutter stops it, then we go back to Photo. */
+    private fun latchQuickVideo() {
+        shutterGesture = 0
+        quickVideoLatched = true
+        lifecycleScope.launch {
+            waitUntil(4000) {
+                !quickVideoStarting && viewModel.cameraState.value != CameraState.PRE_RECORDING_VIDEO
+            }
+            if (viewModel.cameraState.value.isRecordingVideo) {
+                Toast.makeText(
+                    this@CameraActivity, R.string.expressive_quick_video_hint, Toast.LENGTH_SHORT
+                ).show()
+                // hands-free: wait for the user to tap the shutter to stop
+                while (viewModel.cameraState.value != CameraState.IDLE) delay(100)
+            }
+            quickVideoLatched = false
+            delay(150)
+            viewModel.setCameraMode(CameraMode.PHOTO)
+        }
+    }
+
+    private fun stopQuickVideo() {
+        shutterGesture = 0
+        lifecycleScope.launch {
+            // let a recording that is just starting get going, so it can be stopped cleanly
+            waitUntil(3000) {
+                !quickVideoStarting && viewModel.cameraState.value != CameraState.PRE_RECORDING_VIDEO
+            }
+            if (viewModel.cameraState.value.isRecordingVideo) {
+                viewModel.captureVideo()
+            }
+            waitUntil(5000) { viewModel.cameraState.value == CameraState.IDLE }
+            delay(150)
+            viewModel.setCameraMode(CameraMode.PHOTO)
+        }
+    }
+
     private fun startShutterAnimation(shutterAnimation: ShutterAnimation) {
         // Get appropriate drawable
         val drawable = ContextCompat.getDrawable(
@@ -2089,6 +2317,7 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
         private const val MSG_HIDE_FOCUS_RING = 1
         private const val MSG_HIDE_EXPOSURE_SLIDER = 2
         private const val MSG_ON_PINCH_TO_ZOOM = 3
+        private const val BURST_MAX = 30
 
         // We need to return something small enough so as not to overwhelm Binder. 1MB is the
         // per-process limit across all transactions. Camera2 sets a max pixel count of 51200.

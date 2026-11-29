@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="expressive_burst_saved">
+        <item quantity="one">Burst: %d photo</item>
+        <item quantity="other">Burst: %d photos</item>
+    </plurals>
+    <string name="expressive_quick_video_hint">Recording · tap to stop</string>
+</resources>
