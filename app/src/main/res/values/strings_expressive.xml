@@ -16,4 +16,7 @@
         <item>date</item>
         <item>datetime</item>
     </string-array>
+    <string name="show_histogram_title">Show histogram</string>
+    <string name="show_histogram_summary">Show a live brightness graph in the viewfinder</string>
+    <string name="exposure_chip_description">Exposure</string>
 </resources>

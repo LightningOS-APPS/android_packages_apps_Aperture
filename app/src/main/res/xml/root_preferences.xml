@@ -37,6 +37,13 @@
             app:summary="@string/leveler_summary"
             app:title="@string/leveler_title" />
 
+        <SwitchPreference
+            app:defaultValue="false"
+            app:iconSpaceReserved="false"
+            app:key="show_histogram"
+            app:summary="@string/show_histogram_summary"
+            app:title="@string/show_histogram_title" />
+
         <Preference
             app:fragment="org.lineageos.aperture.SettingsActivity$GesturesSettingsFragment"
             app:iconSpaceReserved="false"

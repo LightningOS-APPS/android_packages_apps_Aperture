@@ -557,6 +557,7 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
 
         // Expressive: hold for quick video, drag left for burst
         setupShutterGestures()
+        setupExpressiveExtras()
 
         // Set lens switching callback
         lensSelectorLayout.onCameraChangeCallback = {
@@ -953,6 +954,8 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
                 proButton.smoothRotate(compensationValue)
                 lensSelectorLayout.setScreenRotation(screenRotation)
                 flashButton.smoothRotate(compensationValue)
+                exposureChip?.smoothRotate(compensationValue)
+                histogramView?.smoothRotate(compensationValue)
 
                 // Rotate primary bar buttons
                 galleryButtonCardView.smoothRotate(compensationValue)
@@ -1462,6 +1465,8 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
     private var quickVideoStarting = false
     private var quickVideoLatched = false
     private var burstCount = 0
+    private var exposureChip: ImageButton? = null
+    private var histogramView: android.view.View? = null
     private var burstCounter: android.widget.TextView? = null
     private val quickVideoRunnable = Runnable { startQuickVideo() }
     private val hideBurstCounter = Runnable {
@@ -1667,6 +1672,65 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
             waitUntil(5000) { viewModel.cameraState.value == CameraState.IDLE }
             delay(150)
             viewModel.setCameraMode(CameraMode.PHOTO)
+        }
+    }
+
+    // Expressive extras: exposure chip in the top pill, optional live histogram
+    private fun setupExpressiveExtras() {
+        val d = resources.displayMetrics.density
+
+        findViewById<android.widget.LinearLayout>(R.id.topControlsPill)?.addView(
+            ImageButton(this).also { exposureChip = it }.apply {
+                setImageResource(R.drawable.ic_exposure_chip)
+                contentDescription = getString(R.string.exposure_chip_description)
+                val tv = android.util.TypedValue()
+                theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, tv, true)
+                setBackgroundResource(tv.resourceId)
+                setPadding((12 * d).toInt(), (12 * d).toInt(), (12 * d).toInt(), (12 * d).toInt())
+                setOnClickListener {
+                    handler.removeMessages(MSG_HIDE_EXPOSURE_SLIDER)
+                    exposureLevel.isVisible = !exposureLevel.isVisible
+                    if (exposureLevel.isVisible) {
+                        handler.sendMessageDelayed(handler.obtainMessage(MSG_HIDE_EXPOSURE_SLIDER), 4000)
+                    }
+                }
+            },
+            android.widget.LinearLayout.LayoutParams((48 * d).toInt(), (48 * d).toInt())
+        )
+
+        val histogram = org.lineageos.aperture.ui.views.HistogramView(this).also { histogramView = it }.apply {
+            background = ContextCompat.getDrawable(this@CameraActivity, R.drawable.expressive_pill_bg)
+            val p = (10 * d).toInt()
+            setPadding(p, p, p, p)
+            isVisible = false
+        }
+        mainLayout.addView(histogram, ConstraintLayout.LayoutParams((112 * d).toInt(), (60 * d).toInt()).apply {
+            startToStart = ConstraintLayout.LayoutParams.PARENT_ID
+            topToBottom = R.id.topControlsPill
+            marginStart = (16 * d).toInt()
+            topMargin = (12 * d).toInt()
+        })
+
+        lifecycleScope.launch {
+            lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                val prefs = androidx.preference.PreferenceManager.getDefaultSharedPreferences(this@CameraActivity)
+                while (true) {
+                    val show = prefs.getBoolean("show_histogram", false)
+                            && viewModel.cameraMode.value != CameraMode.QR
+                    histogram.isVisible = show
+                    if (show) {
+                        viewFinder.bitmap?.let { frame ->
+                            val counts = withContext(Dispatchers.Default) {
+                                org.lineageos.aperture.ui.views.HistogramView.compute(frame).also {
+                                    frame.recycle()
+                                }
+                            }
+                            histogram.setBins(counts)
+                        }
+                    }
+                    delay(if (show) 250 else 1000)
+                }
+            }
         }
     }
 
