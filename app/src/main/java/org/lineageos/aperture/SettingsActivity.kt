@@ -101,6 +101,8 @@ class SettingsActivity : AppCompatActivity(R.layout.activity_settings) {
         override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
             super.onViewCreated(view, savedInstanceState)
 
+            setDivider(null)
+
             settingsActivity.appBarLayout.apply {
                 if (appBarOffset != -1) {
                     setOffset(appBarOffset, settingsActivity.coordinatorLayout)
@@ -136,15 +138,19 @@ class SettingsActivity : AppCompatActivity(R.layout.activity_settings) {
             savedInstanceState: Bundle?
         ) = super.onCreateRecyclerView(inflater, parent, savedInstanceState).apply {
             clipToPadding = false
+            val dp = resources.displayMetrics.density
+            setPaddingRelative((16 * dp).toInt(), (8 * dp).toInt(), (16 * dp).toInt(), paddingBottom)
+            addItemDecoration(org.lineageos.aperture.ui.ExpressivePrefCards(this))
             isVerticalScrollBarEnabled = false
 
             ViewCompat.setOnApplyWindowInsetsListener(this) { _, windowInsets ->
                 val insets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars())
 
+                val dp16 = (16 * resources.displayMetrics.density).toInt()
                 updatePadding(
-                    bottom = insets.bottom,
-                    left = insets.left,
-                    right = insets.right,
+                    bottom = insets.bottom + dp16 * 2,
+                    left = insets.left + dp16,
+                    right = insets.right + dp16,
                 )
 
                 windowInsets

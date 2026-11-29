@@ -93,6 +93,15 @@
             app:summary="@string/photo_ffc_mirror_summary"
             app:title="@string/photo_ffc_mirror_title" />
 
+        <ListPreference
+            app:defaultValue="off"
+            app:entries="@array/photo_stamp_entries"
+            app:entryValues="@array/photo_stamp_values"
+            app:iconSpaceReserved="false"
+            app:key="photo_stamp"
+            app:title="@string/photo_stamp_title"
+            app:useSimpleSummaryProvider="true" />
+
     </PreferenceCategory>
 
     <PreferenceCategory

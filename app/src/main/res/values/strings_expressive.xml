@@ -5,4 +5,15 @@
         <item quantity="other">Burst: %d photos</item>
     </plurals>
     <string name="expressive_quick_video_hint">Recording · tap to stop</string>
+    <string name="photo_stamp_title">Photo stamp</string>
+    <string-array name="photo_stamp_entries">
+        <item>Off</item>
+        <item>Date</item>
+        <item>Date &amp; time</item>
+    </string-array>
+    <string-array name="photo_stamp_values" translatable="false">
+        <item>off</item>
+        <item>date</item>
+        <item>datetime</item>
+    </string-array>
 </resources>

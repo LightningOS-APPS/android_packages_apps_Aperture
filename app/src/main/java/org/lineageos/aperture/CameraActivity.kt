@@ -697,7 +697,15 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
 
                         is Event.PhotoCaptureStatus.ImageSaved -> {
                             if (!viewModel.inSingleCaptureMode.value) {
-                                onCapturedMedia(event.output.savedUri)
+                                val savedUri = event.output.savedUri
+                                lifecycleScope.launch {
+                                    withContext(Dispatchers.IO) {
+                                        org.lineageos.aperture.utils.PhotoStamp.apply(
+                                            this@CameraActivity, savedUri
+                                        )
+                                    }
+                                    onCapturedMedia(savedUri)
+                                }
                             } else {
                                 event.output.savedUri?.let {
                                     openCapturePreview(it, MediaType.PHOTO)
