@@ -377,6 +377,21 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        // LightningOS: keep the island below the status bar / cutout
+        findViewById<android.view.View>(R.id.islandView).let { island ->
+            val lp = island.layoutParams as android.view.ViewGroup.MarginLayoutParams
+            val base = lp.topMargin
+            island.post {
+                val ins = androidx.core.view.ViewCompat.getRootWindowInsets(island) ?: return@post
+                val top = ins.getInsetsIgnoringVisibility(
+                    androidx.core.view.WindowInsetsCompat.Type.statusBars() or
+                        androidx.core.view.WindowInsetsCompat.Type.displayCutout()
+                ).top
+                lp.topMargin = base + top
+                island.layoutParams = lp
+            }
+        }
+
         // Enable edge-to-edge
         enableEdgeToEdge()
 
