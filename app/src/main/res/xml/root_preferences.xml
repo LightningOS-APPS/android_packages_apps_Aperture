@@ -148,14 +148,6 @@
         app:iconSpaceReserved="false"
         app:title="@string/changelog_about">
 
-        <!-- LightningOS: frosted glass (stored by FrostedGlass, not here) -->
-        <SwitchPreference
-            app:iconSpaceReserved="false"
-            app:key="lightning_frosted_glass"
-            app:persistent="false"
-            app:summary="@string/frosted_glass_summary"
-            app:title="@string/frosted_glass" />
-
         <Preference
             app:iconSpaceReserved="false"
             app:key="whats_new"

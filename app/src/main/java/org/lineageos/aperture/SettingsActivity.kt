@@ -56,7 +56,6 @@ class SettingsActivity : AppCompatActivity(R.layout.activity_settings) {
 
         // Enable edge-to-edge
         enableEdgeToEdge()
-        FrostedGlass.applyIfOn(this) // LightningOS
 
         if (savedInstanceState == null) {
             supportFragmentManager
@@ -217,16 +216,6 @@ class SettingsActivity : AppCompatActivity(R.layout.activity_settings) {
             // Photo capture mode
             photoCaptureMode.onPreferenceChangeListener = photoCaptureModePreferenceChangeListener
             enableZsl.isEnabled = photoCaptureMode.value == "minimize_latency"
-
-            // LightningOS: frosted glass
-            findPreference<SwitchPreference>("lightning_frosted_glass")?.apply {
-                isChecked = FrostedGlass.isOn(requireContext())
-                setOnPreferenceChangeListener { _, value ->
-                    FrostedGlass.save(requireContext(), value as Boolean)
-                    activity?.recreate()
-                    true
-                }
-            }
 
             // What's new
             findPreference<Preference>("whats_new")?.setOnPreferenceClickListener {

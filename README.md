@@ -30,6 +30,3 @@
 - An exposure button and an optional live histogram.
 - An optional date or date-and-time photo stamp.
 - A "What's new" screen after each update, also in Settings.
-
-**Frosted glass** (Settings → Frosted glass)
-- The camera controls turn into translucent frosted glass over the live viewfinder, and Settings gets a blurred, drifting backdrop in your wallpaper colours. Remembered
