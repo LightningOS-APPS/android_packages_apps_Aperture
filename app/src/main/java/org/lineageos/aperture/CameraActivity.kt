@@ -388,7 +388,6 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
             this,
             backdrop = false,
             liveSource = viewFinder,
-            snapshot = { viewFinder.bitmap },
         )
 
         // LightningOS: keep the island below the status bar / cutout
