@@ -373,9 +373,19 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
     private val launchedViaVoiceIntent
         get() = isVoiceInteractionRoot && intent.hasCategory(Intent.CATEGORY_VOICE)
 
+    // LightningOS: pick up the frosted glass switch after coming back from Settings
+    override fun onResume() {
+        super.onResume()
+        FrostedGlass.recreateIfChanged(this)
+    }
+
     @Suppress("ClickableViewAccessibility")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        // LightningOS: frosted glass controls over the viewfinder (no backdrop: the preview is
+        // what shows through)
+        FrostedGlass.applyIfOn(this, backdrop = false)
 
         // LightningOS: keep the island below the status bar / cutout
         findViewById<android.view.View>(R.id.islandView).let { island ->

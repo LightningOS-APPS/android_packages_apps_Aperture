@@ -63,4 +63,6 @@
         <item>Exposure button and an optional live histogram</item>
         <item>Optional date or date-and-time photo stamp</item>
     </string-array>
+    <string name="frosted_glass">Frosted glass</string>
+    <string name="frosted_glass_summary">Translucent, frosted controls and screens</string>
 </resources>
