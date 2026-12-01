@@ -383,9 +383,13 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // LightningOS: frosted glass controls over the viewfinder (no backdrop: the preview is
-        // what shows through)
-        FrostedGlass.applyIfOn(this, backdrop = false)
+        // LightningOS: frosted glass controls that blur the live viewfinder behind them
+        FrostedGlass.applyIfOn(
+            this,
+            backdrop = false,
+            liveSource = viewFinder,
+            snapshot = { viewFinder.bitmap },
+        )
 
         // LightningOS: keep the island below the status bar / cutout
         findViewById<android.view.View>(R.id.islandView).let { island ->
